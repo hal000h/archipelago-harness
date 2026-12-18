@@ -1,0 +1,31 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "archipelago-harness"
+version = "0.1.0"
+description = "Chatbots whose tools draw HTML panels beside the chat: several bots, handoffs, panel buttons, a sandbox for model-written HTML."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.10"
+dependencies = ["fastapi>=0.110", "uvicorn>=0.29", "jinja2>=3.1"]
+
+[project.optional-dependencies]
+openai = ["openai>=1.40"]
+dev = ["pytest>=8", "pytest-asyncio>=0.23", "httpx>=0.27"]
+
+[project.scripts]
+archipelago = "archipelago_harness.__main__:main"
+
+[tool.setuptools]
+packages = ["archipelago_harness", "archipelago_harness.models"]
+
+[tool.setuptools.package-data]
+archipelago_harness = ["web/*", "web/vendor/three/*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"

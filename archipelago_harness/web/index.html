@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Archipelago</title>
+  <link rel="stylesheet" href="/harness/harness.css">
+</head>
+<body>
+  <canvas id="world" class="hx-world-canvas" aria-hidden="true" hidden></canvas>
+  <div id="labels" class="hx-labels"></div>
+  <main class="hx-layout">
+    <section id="panel" class="hx-panel" aria-label="Panel"></section>
+    <aside id="chat" class="hx-chat" aria-label="Chat"></aside>
+  </main>
+  <script type="module">
+    import { mount } from '/harness/harness.js';
+    const $ = s => document.querySelector(s);
+    const chat = mount({ chat: $('#chat'), panel: $('#panel') });
+    window.harness = chat;
+    // start with the first bot, so the chat isn't empty
+    chat.on('hello', ev => { if (!chat.active && ev.bots.length) chat.open(ev.bots[0].id); });
+
+    // The 3D islands behind the chat: /?plain for the plain layout.
+    if (!new URLSearchParams(location.search).has('plain')) {
+      const { mountWorld } = await import('/harness/world.js');
+      let world = null, ids = '';
+      // how much of the screen the panel and chat cover, so islands are centred in the rest
+      // (where the panel ends up, from its layout box: while it slides in, its on-screen box is still moving)
+      const insets = () => {
+        const c = $('#chat'), p = $('#panel'), cr = c.getBoundingClientRect();
+        const main = p.offsetParent?.getBoundingClientRect() ?? { left: 0, top: 0 };
+        const open = p.classList.contains('open');
+        return innerWidth > 760              // the chat on the right; on phones, below
+          ? { left: open ? main.left + p.offsetLeft + p.offsetWidth : 0,
+              right: c.classList.contains('hc-minimised') ? 0 : innerWidth - cr.left }   // a minimised chat: a bar in the corner
+          : { top: open ? main.top + p.offsetTop + p.offsetHeight : 0, bottom: innerHeight - cr.top };
+      };
+      // clicking an island opens its bot; the active one: just fly back there
+      const pick = id => {
+        if (id === chat.active) world.refocus();
+        else { world.setActive(id); chat.open(id); }
+      };
+      const build = bots => {
+        const next = bots.map(b => b.id).join();
+        if (next === ids) return;
+        ids = next;
+        world?.dispose();
+        document.body.classList.add('hx-world');
+        $('#world').hidden = false;
+        world = mountWorld({ canvas: $('#world'), labels: $('#labels'), bots, getInsets: insets,
+          onPick: pick });
+        if (!world) {                       // no WebGL: the plain layout
+          document.body.classList.remove('hx-world');
+          $('#world').hidden = true;
+        } else if (chat.active) world.setActive(chat.active);
+      };
+      chat.on('hello', ev => build(ev.bots));
+      if (chat.bots.length) build(chat.bots);     // hello came while world.js was loading
+      chat.on('bot.active', ev => world?.setActive(ev.bot));
+      chat.on('restored', ev => world?.setActive(ev.active));
+      // the panel opening, closing or widening, the chat minimised or back: re-centre the islands
+      const relayout = new MutationObserver(() => requestAnimationFrame(() => world?.relayout()));
+      for (const el of [$('#panel'), $('#chat')]) relayout.observe(el, { attributes: true, attributeFilter: ['class'] });
+      $('#panel').addEventListener('transitionend', e => { if (e.propertyName === 'width') world?.relayout(); });   // two panes
+      addEventListener('resize', () => world?.relayout());
+    }
+  </script>
+</body>
+</html>

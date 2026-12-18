@@ -1,0 +1,55 @@
+<style>
+  :host { --accent: #1d2b64; --done: #12804a; --line: #e3e8f2; --muted: #5b6785; font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; color: inherit; }
+  ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+  li { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
+  li.done .text { color: var(--muted); text-decoration: line-through; }
+  li.done .check { border-color: var(--done); background: var(--done); color: #fff; }
+  li.selected { border-color: var(--accent); box-shadow: inset 3px 0 0 var(--accent); }
+  .text { flex: 1; }
+  .check { flex: none; width: 26px; height: 26px; border: 2px solid var(--accent); border-radius: 7px; background: none; color: var(--accent); font-weight: 700; cursor: pointer; }
+  .link { border: 0; padding: 0; background: none; color: var(--accent); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; text-decoration: underline; white-space: nowrap; }
+  .count { color: var(--muted); font-size: 13px; margin: 0 0 12px; }
+  .back { display: inline-flex; align-items: center; gap: 4px; margin: 0 0 12px; border: 0; padding: 0; background: none; color: var(--accent); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+  h3 { margin: 0 0 4px; font-size: 17px; line-height: 1.3; }
+  .status { margin: 0 0 14px; color: var(--muted); font-size: 13px; }
+  label { display: block; margin: 0 0 6px; font-weight: 700; font-size: 13px; }
+  textarea { box-sizing: border-box; width: 100%; min-height: 110px; padding: 9px 11px; border: 1px solid var(--line); border-radius: 10px; font: inherit; resize: vertical; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  .btn { padding: 7px 12px; border: 1.5px solid var(--accent); border-radius: 9px; background: #fff; color: var(--accent); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+  .btn.primary { background: var(--accent); color: #fff; }
+  :host(:not(.hp-slide)) .back .phone, :host(.hp-slide) .back .wide { display: none; }   /* side by side, or sliding */
+</style>
+<div data-pane="first">
+  <p class="count">{{ steps | selectattr("done") | list | length }} of {{ steps | length }} done</p>
+  <ol>
+    {% for step in steps %}
+    <li class="{{ 'done' if step.done }} {{ 'selected' if selected == loop.index0 }}">
+      <button class="check" data-action="toggle" data-args='{{ {"index": loop.index0} | tojson_attr }}'
+              aria-label="{{ 'Mark not done' if step.done else 'Mark done' }}: {{ step.text }}">{{ '✓' if step.done }}</button>
+      <span class="text">{{ step.text }}{% if step.note %} 📝{% endif %}</span>
+      <button class="link" data-pane-open data-action="show_step" data-args='{{ {"index": loop.index0} | tojson_attr }}'
+              aria-label="Details: {{ step.text }}">Details</button>
+    </li>
+    {% endfor %}
+  </ol>
+</div>
+<div data-pane="second">
+  <button class="back" data-pane-close><span class="phone">‹ Back to the plan</span><span class="wide">× Close details</span></button>
+  {% if selected is not none and selected < steps | length %}
+    {% set step = steps[selected] %}
+    <h3>{{ step.text }}</h3>
+    <p class="status">Step {{ selected + 1 }} of {{ steps | length }} · {{ 'done' if step.done else 'not done yet' }}</p>
+    <form data-action="save_note">
+      <input type="hidden" name="index" value="{{ selected }}">
+      <label for="note">Notes</label>
+      <textarea id="note" name="note" placeholder="Anything to remember for this step">{{ step.note }}</textarea>
+      <div class="row">
+        <button class="btn primary" type="submit">Save notes</button>
+        <button class="btn" type="button" data-action="toggle" data-args='{{ {"index": selected} | tojson_attr }}'>{{ 'Mark not done' if step.done else 'Mark done' }}</button>
+        <button class="btn" type="button" data-action="ask_about" data-args='{{ {"index": selected} | tojson_attr }}'>Help me with this</button>
+      </div>
+    </form>
+  {% else %}
+    <p class="status">Pick a step to see its details.</p>
+  {% endif %}
+</div>
